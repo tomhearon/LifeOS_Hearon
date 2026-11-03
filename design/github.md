@@ -18,4 +18,4 @@ date: 2026-09-07T19:57:39Z
 
 ## Notes
 - Repo health build is now "Campaign 95" (110.2→98.0 kg, German focus, 07 Sep–20 Dec); the prototype here still shows the earlier Readjustment demo narrative — reconcile on next design pass if desired.
-- Repo data layer contracts (do not break when handing designs back): storage key `lifeos.v3.health`, inventory keys `homeinv:v1:*`, `window.storage` only (no localStorage), exercise-key + `~t` travel suffix conventions.
+- Repo data layer contracts (do not break when handing designs back): storage key `lifeos.v3.health`, inventory keys `homeinv:v1:*`, artifact database per `docs/STORAGE.md` (window.storage retired Nov 2026), exercise-key + `~t` travel suffix conventions.

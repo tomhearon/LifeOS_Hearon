@@ -1,3 +1,5 @@
+/* ⚠ SUPERSEDED (Nov 2026): the live module is lifeos/src/claims.jsx, using the storage contract in docs/STORAGE.md.
+   This standalone file is kept as a reference; do not build on its window.storage layer. */
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
 /* ════════════════════  LIFE OS · MONEY › CLAIMS  ════════════════════

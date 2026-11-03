@@ -1,3 +1,5 @@
+> **Nov 2026 update:** the Life OS source of truth is now `lifeos/` (build with `lifeos/build.sh`). Storage follows `docs/STORAGE.md`; every `window.storage` rule below is superseded.
+
 # Life OS · Health — Design Handoff Brief
 **For: Claude Design session · From: the working build (07 Sep 2026)**
 Paste this brief into your Design conversation alongside `life-os-health.jsx`. It tells Design what it owns, what it must not touch, and everything the interface has to account for.
@@ -20,7 +22,7 @@ A single-file React artifact: 15-week "Campaign 95" health tracker (07 Sep – 2
 3. **Exercise keys** (`backsq`, `trapdl`, `bench`, …) including the `~t` suffix convention for travel-kit logs — history and PRs are keyed on these.
 4. **Logging conventions built into labels/tooltips:** loads stored in kg always (`lb` flag is display-only); carries log metres in the reps field; sleep/RHR/HRV belong to the morning the night ended; knee raises log added load only.
 5. **The Gespräch API call** (Anthropic `/v1/messages`, model `claude-sonnet-4-6`, no API key) and its system prompt.
-6. **No localStorage/sessionStorage** — persistence goes through `window.storage` only.
+6. **Storage:** superseded (Nov 2026) — see `docs/STORAGE.md`. Health data lives in the Life OS artifact database (`health/shards`); `window.storage` is no longer used.
 7. **Deterministic day-based rotation** for quotes/quizzes/flashcards (keyed on day-of-year).
 
 ## Feature inventory the design must house
@@ -54,5 +56,5 @@ Cigna Envoy medical-claims tracker: bill intake (photo/PDF → Claude extraction
 3. Bill stage is derived, never stored: in a claim → claim status; else `need` (missing amount, service date, invoice or proof of payment) or `ready`.
 4. Bill amounts stored in billed currency (EUR default); reimbursements (`paidUSD`) always USD.
 5. Doc kinds: `invoice | proof | both | eob | other`. Claim statuses: `submitted | paid | partial | denied | appeal`.
-6. Reads the theme from `lifeos.v3.health` but never writes to it. `window.storage` only; Claude calls use `/v1/messages`, `claude-sonnet-4-6`.
+6. **Superseded (Nov 2026):** the live module is `lifeos/src/claims.jsx`; storage is `claimscfg` + `claims/medbills` + `claims/claims`, documents are artifact assets, Claude calls use the `sample` capability. See `docs/STORAGE.md`.
 7. No automated Envoy login or submission — the module prepares and records; Tom submits in Envoy.

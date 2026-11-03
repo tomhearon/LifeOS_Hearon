@@ -11,7 +11,7 @@ This design round-trips with a real working build. Repo: **tomhearon/LifeOS_Hear
 
 **Data-layer contracts — never break these when merging designs back:**
 1. Health storage key `lifeos.v3.health`; inventory keys `homeinv:v1:books|items|cases|drinks|photo:<id>|shot:<id>`. Renaming orphans months of logged data.
-2. Persistence via `window.storage` (get/set/list/delete), NOT localStorage.
+2. Persistence via the Life OS artifact database — see `docs/STORAGE.md` (Nov 2026). `window.storage` is retired.
 3. Health data shape: `days`, `lifts` (per-date → exercise-key → sets[{load,reps}]), `measures`, `tests`, `journal[]`, `affirm`, `deCards`, `deMissions`, `deChat`, `height`, `lb`, `startDate`.
 4. Exercise keys (`backsq`, `trapdl`, `bench`, …) with `~t` suffix for travel-kit logs — PRs/history key on these. Loads stored in kg always (`lb` is display-only). Carries log metres in the reps field.
 5. Anthropic calls: `/v1/messages`, model `claude-sonnet-4-6`, no API key header needed in that environment; Gespräch persists last 12 messages.

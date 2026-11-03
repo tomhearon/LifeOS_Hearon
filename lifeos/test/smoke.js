@@ -1,0 +1,54 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const html=fs.readFileSync(process.argv[2],'utf8');
+const errs=[];
+const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',beforeParse(w){require('./fakedate.js')(w,'2026-10-13T08:00:00');
+  w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+  w.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+  w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.console.error=(...a)=>errs.push(a.join(' ').slice(0,300));
+  w.addEventListener('error',e=>errs.push('ERR '+e.message));
+  const t='2026-10-13';
+  const log={days:{'2026-10-12':{w:115.0,mob:true,pro:185},'2026-10-13':{w:114.8,cardioMin:20,cardio:true}},lifts:{'2026-10-12':{bench:{sets:[{load:30,reps:10},{load:30,reps:10}]}}},measures:{},tests:{}};
+  w.localStorage.setItem('lifeos.v3.health',JSON.stringify(log));
+}});
+const w=dom.window;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+  await sleep(2500);
+  const txt=()=>w.document.body.textContent;
+  console.log('home has week card:', /This week · score/.test(txt()), (txt().match(/score \d+/)||[])[0]);
+  const btn=(re)=>[...w.document.querySelectorAll('button')].find(b=>re.test(b.textContent));
+  const click=async(re)=>{const b=btn(re); if(!b){console.log('NO BUTTON',re);return false;} b.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await sleep(400); return true;};
+  await click(/Log unplanned cardio/);
+  const inp=w.document.querySelector('input[aria-label="Minutes"]');
+  const setv=(el,v)=>{const s=Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set;s.call(el,v);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+  setv(inp,'40'); await sleep(200);
+  await click(/^Add run/);
+  console.log('unplanned listed:', /Run · 40 min/.test(txt()), (txt().match(/score \d+/)||[])[0]);
+  await click(/My week →/);
+  console.log('planner:', /My week ·/.test(txt()), /Waldkindergarten/.test(txt()), /Work · Clay/.test(txt()));
+  fs.writeFileSync('train.txt', txt());
+  await click(/Gym 17:00/);
+  console.log('pm slot:', /17:00–18:00/.test(txt()));
+  await click(/Start gym mode/);
+  console.log('gym open', !!w.document.querySelector('[aria-label="Gym mode"]'), (w.document.querySelector('[aria-label="Gym mode"]')||{}).textContent?.slice(0,200));
+  await click(/Superset with next/);
+  console.log('superset', /SUPERSET A1/.test(txt()));
+  const load=w.document.querySelector('input[aria-label="Load"]'); if(load){setv(load,'30');await sleep(100);}
+  await click(/^Log set/);
+  console.log('after A1 ->', (txt().match(/A2 · [^0-9]{0,40}/)||[])[0], 'timer?', !!w.document.querySelector('[role=timer]'));
+  const load2=w.document.querySelector('input[aria-label="Load"]'); if(load2){setv(load2,'20');await sleep(100);}
+  await click(/^Log set/);
+  console.log('after A2 timer', !!w.document.querySelector('[role=timer]'), (txt().match(/Next: [^+]{0,40}/)||[])[0]);
+  await click(/Leave gym mode|Finish session/); w.document.querySelector('[aria-label="Leave gym mode"]')?.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); await sleep(400);
+  console.log('gym still open', !!w.document.querySelector('[aria-label="Gym mode"]'), 'planner', /My week ·/.test(txt()));
+  await click(/Move session/);
+  const mv=[...w.document.querySelectorAll('button')].filter(b=>/^(Wed|Sat|Sun)/.test(b.textContent));
+  console.log('move targets', mv.map(b=>b.textContent));
+  if(mv[0]){mv[0].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));await sleep(400);}
+  console.log('undo shown', !!btn(/Undo move/));
+  const st=JSON.parse(w.localStorage.getItem('lifeos.v3.health'));
+  console.log('stored supersets', JSON.stringify(st.supersets), 'moves', JSON.stringify(st.moves), 'slot', JSON.stringify(st.slot));
+  console.log('ERRORS', errs.length, errs.slice(0,5));
+  process.exit(0);
+})();

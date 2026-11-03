@@ -1,0 +1,1 @@
+module.exports=(w,iso)=>{const R=w.Date;const off=new R(iso).getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);} static now(){return R.now()+off;}};w.Date=D;};
