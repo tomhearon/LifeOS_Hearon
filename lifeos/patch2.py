@@ -559,3 +559,21 @@ rep('''                                  type: V.type || "book",
                                   subtitle: V.subtitle || "",
                                   color: /^#[0-9a-f]{6}$/i.test(V.color || "") ? V.color : null,
                                   placeId: v.placeId,''')
+
+# ---- remove the weekly "Check mini-PC & RAM prices" order (Option C: revisit Mar 2027 via the Admin item; geizhals links are blocked in the app)
+rep('''                We(ue).getDay() === 0
+                  ? {
+                      l: "Check mini-PC & RAM prices",
+                      done: !!C.priceCheck,
+                      c: p.teal,
+                      act: () => {
+                        (G(ue, "priceCheck", !0),
+                          window.open(
+                            "https://geizhals.de/?fs=N355+Mini-PC",
+                            "_blank",
+                            "noopener",
+                          ));
+                      },
+                    }
+                  : null,
+''', '')
