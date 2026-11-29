@@ -4,7 +4,7 @@
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/src"
-cat alias.jsx gym.jsx week.jsx recomp.jsx extra.jsx cardio.jsx hb.jsx learn.jsx latin.jsx labook.jsx ladaily.jsx basemaps.js romext.js placesx.js romamap.jsx phd.jsx roma.jsx claims.jsx networth.jsx invextra.jsx cellarmap.jsx cellar.jsx > ../all.jsx
+cat alias.jsx gym.jsx week.jsx recomp.jsx extra.jsx cardio.jsx hb.jsx plans.jsx learn.jsx latin.jsx labook.jsx ladaily.jsx basemaps.js romext.js placesx.js romamap.jsx phd.jsx roma.jsx claims.jsx networth.jsx invextra.jsx cellarmap.jsx cellar.jsx > ../all.jsx
 cd "$HERE"
 npx esbuild all.jsx --loader:.jsx=jsx --jsx-factory=l.default.createElement --jsx-fragment=l.default.Fragment --target=es2019 --log-level=warning > inject.js
 python3 patch.py >/dev/null

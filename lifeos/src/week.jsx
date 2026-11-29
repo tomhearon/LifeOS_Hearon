@@ -31,10 +31,14 @@ function losMacro(d) {
 function losKP(camp, d) {
   const b0 = camp["sched"][We(d).getDay()];
   const mm = b0 && losMacro(d);
-  const b = mm ? { ...b0, kcal: mm[1], fat: mm[2], carbs: mm[3] } : b0;
+  let b = mm ? { ...b0, kcal: mm[1], fat: mm[2], carbs: mm[3] } : b0;
+  // your own plan (Train › Plans) decides which days are lifting days and which session each gets
+  const pk = losPlanKey(d);
+  if (b && pk !== undefined) b = { ...b, key: pk, ...(pk && !b0.key ? { mob: "post" } : {}) };
   const m = kMoves[d];
   if (!b || !m || !m.on) return b;
-  const out = { ...b, key: m.key || null };
+  const blk = pk !== undefined ? losPlanBlock(d) : null;
+  const out = { ...b, key: m.key && (!blk || blk[m.key]) ? m.key : null };
   if (m.key && !b.key) { out.cardio = b.cardio ? b.cardio + " (optional — moved session today)" : b.cardio; out.mob = "post"; }
   return out;
 }

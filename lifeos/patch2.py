@@ -577,3 +577,21 @@ rep('''                We(ue).getDay() === 0
                     }
                   : null,
 ''', '')
+
+# ---- Train › Plans: your own plans replace the built-in block from their start date
+rep('''    Vd = (e) =>
+      e >= "2026-11-30"''', '''    Vd = (e) =>
+      losPlanBlock(e) ||
+      (e >= "2026-11-30"''')
+rep('''              : Pi,
+    dF = {''', '''              : Pi),
+    dF = {''')
+rep('    kNut = (e && e.nut) || null;\n', '    kNut = (e && e.nut) || null;\n    kPlans = (e && e.plans) || null;\n')
+rep('''          ["train", "Session"],
+          ["lifts", "Records"],''', '''          ["train", "Session"],
+          ["plans", "Plans"],
+          ["lifts", "Records"],''')
+rep('''        i === "lifts" && l.default.createElement(LOS_TrainingStats, { data: e, today: ue }),''', '''        i === "plans" && l.default.createElement(LOS_Plans, { data: e, save: U, today: ue }),
+        i === "lifts" && l.default.createElement(LOS_TrainingStats, { data: e, today: ue }),''')
+# ---- Morning brief card on Home
+rep('l.default.createElement(LOS_Recovery, { data: e, save: U, today: ue, go: a }),', 'l.default.createElement(LOS_BriefCard, { data: e, today: ue, go: a }),\n              l.default.createElement(LOS_Recovery, { data: e, save: U, today: ue, go: a }),')
