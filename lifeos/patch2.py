@@ -603,3 +603,35 @@ rep('(Zt ? `Week ${Xt} of ${Zt.weeks}` : "Between cycles")', '(losPlanWeek(s) ? 
 rep(r'(Ar ? " \xB7 deload" : "")', r'(Ar && !losPlanWeek(s) ? " \xB7 deload" : "")')
 # the built-in campaign deload doesn't apply while your own plan runs (plans have their own deload phases)
 rep('      Ar = Zt && Xt === Zt.deloadWeek,', '      Ar = Zt && Xt === Zt.deloadWeek && !losActivePlan(s),')
+
+# ---- Jump to today (Home strip + day header) and a sensible strip between cycles
+rep('    let Ve = Yr(ue) || UF[0],', '    let Ve = Yr(ue) || UF.find((t) => t.start > ue && Tt(ue, t.start) <= 21) || [...UF].reverse().find((t) => t.end < ue) || UF[0],')
+rep(r'''                Zt ? `WEEK ${Xt}` : "BETWEEN CYCLES",
+                Ar ? " \xB7 DELOAD" : "",
+                ui ? " \xB7 TRAVEL" : "",
+                s === ue ? " \xB7 TODAY" : "",
+              ),
+            ),''', r'''                losPlanWeek(s) ? losPlanWeek(s).label.toUpperCase() : Zt ? `WEEK ${Xt}` : "BETWEEN CYCLES",
+                Ar ? " \xB7 DELOAD" : "",
+                ui ? " \xB7 TRAVEL" : "",
+                s === ue ? " \xB7 TODAY" : "",
+              ),
+              s !== ue &&
+                l.default.createElement("button", { onClick: () => u(ue), style: { ...fe(!0, !0), marginTop: 8 } }, "Jump to today"),
+            ),''')
+rep('''          onPick: (C) => {
+            (u(C),
+              ["today", "train", "fuel", "mind"].includes(i) || a("train"));
+          },
+        }),''', '''          onPick: (C) => {
+            (u(C),
+              ["today", "train", "fuel", "mind"].includes(i) || a("train"));
+          },
+        }),
+        s !== ue &&
+          l.default.createElement(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 } },
+            l.default.createElement("span", { style: { fontFamily: Q, fontSize: 11, color: p.dim } }, "Showing " + Me(s)),
+            l.default.createElement("button", { onClick: () => u(ue), style: fe(!0, !0) }, "Jump to today"),
+          ),''')

@@ -1,0 +1,17 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const html=fs.readFileSync('dist/life-os.html','utf8');const errs=[];
+const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.org/',beforeParse(w){require('/home/claude/lifeos_hearon/lifeos/test/fakedate.js')(w,'2026-12-29T08:00:00');
+ w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});w.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+ w.console.error=(...a)=>errs.push(a.join(' ').slice(0,200));w.addEventListener('error',e=>errs.push('ERR '+e.message));
+ w.localStorage.setItem('lifeos.v3.health',JSON.stringify({days:{},lifts:{},measures:{},tests:{}}));}});
+const w=dom.window,sleep=ms=>new Promise(r=>setTimeout(r,ms)),txt=()=>w.document.body.textContent;
+const click=async(re)=>{const b=[...w.document.querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));if(!b){console.log('NO',re);return;}b.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));await sleep(300);};
+(async()=>{await sleep(2500);
+ const sl=w.document.querySelector('[role=slider][aria-label="Campaign day"]');
+ console.log("home strip:", sl&&sl.getAttribute("aria-valuetext"), "| jump btns on load:", [...w.document.querySelectorAll("button")].filter(b=>/Jump to today/.test(b.textContent)).length, (txt().match(/Showing [A-Za-z]{3} \d+ [A-Za-z]{3}/)||["no showing"])[0]);
+ sl.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true})); await sleep(300);
+ console.log('after picking another day:', (txt().match(/Showing [^J]*/)||['-'])[0], /Jump to today/.test(txt()));
+ await click(/^Jump to today$/); console.log('after jump:', /Jump to today/.test(txt()), (txt().match(/Tue 29 Dec/)||['?'])[0]);
+ await click(/^Train$/); await click(/^←$/); console.log('train prev day:', /Mon 28 Dec/.test(txt()), /Jump to today/.test(txt()));
+ await click(/^Jump to today$/); console.log("train after jump:", /TODAY/.test(txt()), [...w.document.querySelectorAll("button")].filter(b=>/Jump to today/.test(b.textContent)).length);
+ console.log('errors', errs.filter(e=>!/act\(|Warning/.test(e)).slice(0,3)); process.exit(0);})();
