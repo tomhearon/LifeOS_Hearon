@@ -44,9 +44,14 @@ function losBest(lifts, key, date, todaySets) {
   (todaySets || []).forEach(take);
   return { e1, load, repsAt, had };
 }
-function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, lifts, date, notes, onNote, onWarm, onAdd, lib, ready }) {
+function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, lifts, date, notes, onNote, onWarm, onAdd, lib, ready, sess }) {
   const { useState, useEffect, useRef } = l;
-  const links = ss || {};
+  // plan rounds ("pair with next") are the default links; your own link/unlink taps win
+  const links = (() => { const o = {}; list.forEach((x) => { if (x.ex.pair) o[x.ex.k] = true; }); return { ...o, ...(ss || {}) }; })();
+  const pw = sess && sess.planWeek;
+  const skey = (n) => `lifeos.gym.${n}.${date || "x"}`;
+  const lsGet = (n, d) => { try { const v = JSON.parse(localStorage.getItem(skey(n)) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (n, v) => { try { localStorage.setItem(skey(n), JSON.stringify(v)); } catch (e) {} };
   const logged = (x) => (x.rec.sets || []).filter((s) => s.load != null && s.reps != null);
   const isDone = (i) => logged(list[i]).length >= list[i].nSets;
 
@@ -93,7 +98,7 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
   useEffect(() => { setStype("n"); setRpe(null); setPanel(null); setNoteText(((notes || {})[g.ex.k] || {}).text || ""); }, [c]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
-    setLoad(suggested != null ? String(toUnit(suggested)) : "");
+    setLoad(suggested != null ? String(toUnit(suggested)) : g.ex.inc === 0 ? "0" : "");
     setReps(sets.length ? sets[sets.length - 1].reps : defReps);
   }, [c, y]);
   useEffect(() => {
@@ -120,7 +125,9 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
     return () => { alive = false; document.removeEventListener("visibilitychange", vis); try { lock.current && lock.current.release(); } catch (e) {} };
   }, []);
 
-  const tierOf = (i) => yJ(list[i], i);
+  const tierOf = (i) => { const t = yJ(list[i], i); const r = Number(list[i].ex.rest); return r > 0 ? { ...t, sec: r } : t; };
+  // a round rests for the time set on its first move that has one, else the longest default
+  const roundRest = (m) => { const set = m.map((j) => Number(list[j].ex.rest)).find((r) => r > 0); return set || Math.max(...m.map((j) => tierOf(j).sec)); };
   const startRest = (sec, tier, label) => setTimer({ end: Date.now() + sec * 1000, total: sec, tier, label });
   const nextUndoneAfter = (i, doneNow) => {
     for (let j = i + 1; j < list.length; j++) if (!(doneNow[j])) return j;
@@ -128,8 +135,15 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
     return -1;
   };
 
+  const [prs, setPrs] = useState(() => lsGet("prs", []));
+  const [warmDone, setWarmDone] = useState(() => lsGet("warm", {}));
+  const [coolDone, setCoolDone] = useState(() => lsGet("cool", {}));
+  const [sum, setSum] = useState(false);
+  const noteRec = (t) => { setToast(t); const nx = [...prs.filter((x) => x !== t), t]; setPrs(nx); lsSet("prs", nx); };
   const logSet = () => {
     gymUnlockAudio();
+    if (!lsGet("start", null)) lsSet("start", Date.now());
+    lsSet("end", Date.now());
     const v = parseFloat(String(load).replace(",", "."));
     if (isNaN(v) || !reps) return;
     const kg = fromUnit(v);
@@ -140,9 +154,9 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
       const ns = { load: kg, reps };
       if (best.had) {
         const e1 = losE1(ns);
-        if (e1 > best.e1 + 0.05) setToast(`🏆 New estimated 1RM: ${toUnit(Math.round(e1 * 2) / 2)} ${lb ? "lb" : "kg"} (was ${toUnit(Math.round(best.e1 * 2) / 2)})`);
-        else if (kg > best.load) setToast(`🏆 Heaviest ever: ${toUnit(kg)} ${lb ? "lb" : "kg"}`);
-        else if (reps > (best.repsAt[kg] || 0) && best.repsAt[kg] != null) setToast(`🏆 Rep record at ${toUnit(kg)} ${lb ? "lb" : "kg"}: ${reps} reps`);
+        if (e1 > best.e1 + 0.05) noteRec(`🏆 New estimated 1RM: ${toUnit(Math.round(e1 * 2) / 2)} ${lb ? "lb" : "kg"} (was ${toUnit(Math.round(best.e1 * 2) / 2)})`);
+        else if (kg > best.load) noteRec(`🏆 Heaviest ever: ${toUnit(kg)} ${lb ? "lb" : "kg"}`);
+        else if (reps > (best.repsAt[kg] || 0) && best.repsAt[kg] != null) noteRec(`🏆 Rep record at ${toUnit(kg)} ${lb ? "lb" : "kg"}: ${reps} reps`);
       }
     }
     setStype("n"); setRpe(null);
@@ -151,9 +165,9 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
     if (m.length > 1) {
       // superset: A1 -> A2 (no rest) ... last of round -> rest -> back to first undone
       const later = m.filter((j) => j > c && !doneNow[j]);
-      if (later.length) { setTimer(null); setC(later[0]); return; }
+      if (later.length) { const ri = Number(g.ex.restIn) || 0; ri > 0 ? startRest(ri, "Within round", list[later[0]].name) : setTimer(null); setC(later[0]); return; }
       const remaining = m.filter((j) => !doneNow[j]);
-      const restSec = Math.max(...m.map((j) => tierOf(j).sec));
+      const restSec = roundRest(m);
       if (remaining.length) {
         startRest(restSec, "Superset round", list[remaining[0]].name);
         setC(remaining[0]);
@@ -190,7 +204,7 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
   const inSuperset = m.length > 1;
   const linkedNext = !!links[g.ex.k];
   const canLink = c + 1 < list.length;
-  const restPreview = inSuperset ? (m.indexOf(c) < m.length - 1 ? "no rest · go to " + groupLabel(m[m.indexOf(c) + 1]) : `rest ${lA(Math.max(...m.map((j) => tierOf(j).sec)))}`) : y + 1 < g.nSets ? `rest ${lA(P.sec)}` : c + 1 < list.length ? "rest carries to next" : "";
+  const restPreview = inSuperset ? (m.indexOf(c) < m.length - 1 ? (Number(g.ex.restIn) > 0 ? `${g.ex.restIn} s, then ` : "no rest · go to ") + groupLabel(m[m.indexOf(c) + 1]) : `rest ${lA(roundRest(m))}`) : y + 1 < g.nSets ? `rest ${lA(P.sec)}` : c + 1 < list.length ? "rest carries to next" : "";
 
   return (
     <div role="dialog" aria-label="Gym mode" style={{ position: "fixed", inset: 0, zIndex: 150, background: p.ground, overflowY: "auto", padding: "calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px))", boxSizing: "border-box" }}>
@@ -199,7 +213,7 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
           <button aria-label="Leave gym mode" onClick={onClose} style={{ ...fe(false), width: 44, padding: 0 }}>✕</button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-            <div style={{ fontFamily: Q, fontSize: 11, color: p.dim }}>{sub} · {(tonnage / 1000).toFixed(1)} t · {doneCount}/{list.length} done</div>
+            <div style={{ fontFamily: Q, fontSize: 11, color: p.dim }}>{sub}{pw ? " · " + pw.label : ""} · {(tonnage / 1000).toFixed(1)} t · {doneCount}/{list.length} done</div>
           </div>
         </div>
 
@@ -216,6 +230,9 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
           })}
         </div>
 
+        {sess && (sess.warm || []).length && !sum && list.every((x) => !logged(x).length) && (sess.warm || []).some((w, k) => !warmDone[k]) ? (
+          <LOS_GymMoves title="Warm-up" items={sess.warm} done={warmDone} onDone={(v) => { setWarmDone(v); lsSet("warm", v); }} onTime={(sec, n) => { gymUnlockAudio(); startRest(sec, "Warm-up", n); }} />
+        ) : null}
         {ready ? (
           <div style={{ borderRadius: 12, padding: "8px 12px", fontSize: 13, lineHeight: 1.45, background: p.panel2, borderLeft: `3px solid ${ready.color}` }}>
             <strong>Recovery {ready.score}</strong> · {ready.advice}
@@ -242,7 +259,7 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontFamily: Q, fontSize: 10, color: p.dimmer, letterSpacing: "0.1em" }}>
-                {c + 1} OF {list.length} · {inSuperset ? "SUPERSET " + label : P.tier.toUpperCase()} · REST {lA(inSuperset ? Math.max(...m.map((j) => tierOf(j).sec)) : P.sec)}
+                {c + 1} OF {list.length} · {inSuperset ? "SUPERSET " + label : P.tier.toUpperCase()} · REST {lA(inSuperset ? roundRest(m) : P.sec)}
               </div>
               <div style={{ fontFamily: li, fontSize: 24, fontWeight: 600, lineHeight: 1.2, marginTop: 4 }}>{label ? <span style={{ color: p.camel }}>{label} · </span> : null}{g.name}</div>
               <div style={{ fontSize: 13, color: p.dim, marginTop: 2 }}>{g.nSets} × {g.ex.reps}{g.ex.m ? " · " + g.ex.m : ""}</div>
@@ -314,11 +331,27 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
             {onWarm && g.ex.inc !== 0 ? <button onClick={() => setPanel(panel === "warm" ? null : "warm")} style={fe(panel === "warm", true)}>Warm-up</button> : null}
             {onNote ? <button onClick={() => setPanel(panel === "note" ? null : "note")} style={fe(panel === "note", true)}>📝 Note{((notes || {})[g.ex.k] || {}).text ? " •" : ""}</button> : null}
             {onAdd ? <button onClick={() => setPanel(panel === "add" ? null : "add")} style={fe(panel === "add", true)}>+ Exercise</button> : null}
+            <button onClick={() => setPanel(panel === "hist" ? null : "hist")} style={fe(panel === "hist", true)}>History</button>
+            <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(g.name.replace(/\(.*?\)/g, "") + " exercise form")}`} target="_blank" rel="noopener noreferrer" style={{ ...fe(false, true), textDecoration: "none", display: "inline-flex", alignItems: "center" }}>How to ↗</a>
             <span style={{ flex: 1 }} />
             <button disabled={c === 0} onClick={() => setC(c - 1)} style={{ ...fe(false, true), opacity: c === 0 ? 0.4 : 1 }}>← Prev</button>
             <button disabled={c + 1 >= list.length} onClick={() => setC(c + 1)} style={{ ...fe(false, true), opacity: c + 1 >= list.length ? 0.4 : 1 }}>Next →</button>
           </div>
         </div>
+        {panel === "hist" ? (() => {
+          const rows = Object.keys(lifts || {}).filter((d) => d < (date || "9999") && (((lifts[d] || {})[g.exKey] || {}).sets || []).some((st) => st && st.load != null)).sort().reverse().slice(0, 8);
+          return (
+            <div style={{ background: p.panel, borderRadius: 16, padding: 14, display: "grid", gap: 6, border: `1px solid ${p.ruleSoft}` }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{g.name} · last {rows.length || "no"} session{rows.length === 1 ? "" : "s"}</div>
+              {rows.map((d) => {
+                const st = ((lifts[d][g.exKey] || {}).sets || []).filter((x) => x && x.load != null);
+                const best = st.reduce((b, x) => (losE1(x) > losE1(b) ? x : b), st[0]);
+                return <div key={d} style={{ display: "grid", gridTemplateColumns: "70px minmax(0,1fr)", gap: 8, fontSize: 13 }}><span style={{ fontFamily: Q, fontSize: 11, color: p.dim }}>{Me(d)}</span><span style={{ fontFamily: Q }}>{st.map((x) => `${toUnit(x.load)}×${x.reps}`).join("  ")}<span style={{ color: p.dim }}> · e1RM {toUnit(Math.round(losE1(best) * 2) / 2)}</span></span></div>;
+              })}
+              {!rows.length ? <div style={{ fontSize: 13, color: p.dim }}>No earlier sets logged for this exercise.</div> : null}
+            </div>
+          );
+        })() : null}
         {panel === "warm" ? (() => {
           const base = suggested || parseFloat(String(load).replace(",", ".")) || 0;
           const inc = g.eff.inc || 2.5;
@@ -360,10 +393,67 @@ function vJ({ list, lb, title, sub, onLog, onFill, onSwap, onClose, ss, onSS, li
             </div>
           );
         })() : null}
-        {doneCount === list.length ? (
-          <button onClick={() => { setTimer(null); onClose(); }} style={{ ...big, background: p.sage, color: p.ground }}>Finish session · {(tonnage / 1000).toFixed(1)} t</button>
+        {sum ? (() => {
+          const st = lsGet("start", null), en = lsGet("end", null);
+          const mins = st && en ? Math.max(1, Math.round((en - st) / 60000)) : null;
+          const repsTot = list.reduce((t, x) => t + logged(x).reduce((a, e) => a + (Number(e.reps) || 0), 0), 0);
+          const setsTot = list.reduce((t, x) => t + logged(x).length, 0);
+          const cell = (k, v) => <div style={{ background: p.panel2, borderRadius: 12, padding: "10px 12px" }}><div style={{ fontFamily: Q, fontSize: 10, color: p.dim }}>{k}</div><div style={{ fontFamily: Q, fontSize: 22, fontWeight: 700 }}>{v}</div></div>;
+          return (
+            <div style={{ background: p.panel, borderRadius: 20, padding: 18, border: `1px solid ${p.sage}`, display: "grid", gap: 12 }}>
+              <div style={{ fontFamily: li, fontSize: 24, fontWeight: 600 }}>✓ {title}</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+                {cell("TIME", mins ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}` : "—")}
+                {cell("REPS", repsTot)}
+                {cell("VOLUME", `${Math.round(tonnage).toLocaleString("en-GB")} ${lb ? "kg" : "kg"}`)}
+              </div>
+              <div style={{ fontSize: 13, color: p.dim }}>{setsTot} working sets · {doneCount} of {list.length} exercises complete</div>
+              {pw && pw.total ? (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{pw.label}</span><span style={{ fontFamily: Q, fontSize: 11, color: p.dim }}>{Math.min(pw.total, pw.done)} OF {pw.total} SESSIONS</span></div>
+                  <div style={{ height: 8, borderRadius: 4, background: p.panel3, marginTop: 6 }}><div style={{ width: `${Math.min(100, Math.round((pw.done / pw.total) * 100))}%`, height: 8, borderRadius: 4, background: "var(--acc)" }} /></div>
+                </div>
+              ) : null}
+              {prs.length ? (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ fontFamily: Q, fontSize: 10, color: p.dim }}>NEW RECORDS</div>
+                  {prs.map((t, k) => <div key={k} style={{ fontSize: 14, fontWeight: 600 }}>{t}</div>)}
+                </div>
+              ) : null}
+              {sess && (sess.cool || []).length ? <LOS_GymMoves title="Cool-down" items={sess.cool} done={coolDone} onDone={(v) => { setCoolDone(v); lsSet("cool", v); }} onTime={(sec, n) => { gymUnlockAudio(); startRest(sec, "Cool-down", n); }} /> : null}
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={() => setSum(false)} style={fe(false)}>Back to session</button>
+                <button onClick={() => { setTimer(null); onClose(); }} style={{ ...big, flex: 1, background: p.sage, color: p.ground }}>Done</button>
+              </div>
+            </div>
+          );
+        })() : doneCount === list.length ? (
+          <button onClick={() => setSum(true)} style={{ ...big, background: p.sage, color: p.ground }}>Finish session · {(tonnage / 1000).toFixed(1)} t</button>
+        ) : list.some((x) => logged(x).length) ? (
+          <button onClick={() => setSum(true)} style={{ ...fe(false), justifySelf: "center" }}>Finish early</button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+// timed moves (warm-up / cool-down): tap to tick, ▶ starts a countdown on the rest timer
+function LOS_GymMoves({ title, items, done, onDone, onTime }) {
+  const all = items.every((_, k) => done[k]);
+  return (
+    <div style={{ background: p.panel, borderRadius: 16, padding: 14, display: "grid", gap: 6, border: `1px solid ${p.ruleSoft}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
+        <span style={{ fontFamily: Q, fontSize: 10, color: all ? p.sage : p.dim }}>{all ? "DONE" : `${items.filter((_, k) => done[k]).length}/${items.length}`}</span>
+      </div>
+      {items.map((m, k) => (
+        <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
+          <button aria-label={`${done[k] ? "Untick" : "Tick"} ${m.n}`} onClick={() => onDone({ ...done, [k]: !done[k] })} style={{ width: 32, height: 32, borderRadius: 16, border: `2px solid ${done[k] ? p.sage : p.rule}`, background: done[k] ? p.sage : "transparent", color: p.ground, cursor: "pointer", fontSize: 14 }}>{done[k] ? "✓" : ""}</button>
+          <span style={{ flex: 1, fontSize: 14, textDecoration: done[k] ? "line-through" : "none", color: done[k] ? p.dim : p.ink }}>{m.n}</span>
+          <button onClick={() => { onTime(Number(m.time) || 30, m.n); onDone({ ...done, [k]: true }); }} style={{ ...fe(false, true), minHeight: 36 }}>▶ {m.time || 30} s</button>
+        </div>
+      ))}
+      {!all && title === "Warm-up" ? <button onClick={() => onDone(Object.fromEntries(items.map((_, k) => [k, true])))} style={{ ...fe(false, true), justifySelf: "start" }}>Skip warm-up</button> : null}
     </div>
   );
 }

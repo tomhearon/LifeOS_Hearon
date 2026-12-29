@@ -595,3 +595,11 @@ rep('''        i === "lifts" && l.default.createElement(LOS_TrainingStats, { dat
         i === "lifts" && l.default.createElement(LOS_TrainingStats, { data: e, today: ue }),''')
 # ---- Morning brief card on Home
 rep('l.default.createElement(LOS_Recovery, { data: e, save: U, today: ue, go: a }),', 'l.default.createElement(LOS_BriefCard, { data: e, today: ue, go: a }),\n              l.default.createElement(LOS_Recovery, { data: e, save: U, today: ue, go: a }),')
+
+# ---- plan rounds / phases in gym mode and session header
+rep('    kPlans = (e && e.plans) || null;\n', '    kPlans = (e && e.plans) || null;\n    kLiftsAll = (e && e.lifts) || {};\n')
+rep('                          ready: s === ue ? losReady(e, s) : null,', '                          ready: s === ue ? losReady(e, s) : null,\n                          sess: Nr,')
+rep('(Zt ? `Week ${Xt} of ${Zt.weeks}` : "Between cycles")', '(losPlanWeek(s) ? losPlanWeek(s).label : Zt ? `Week ${Xt} of ${Zt.weeks}` : "Between cycles")')
+rep(r'(Ar ? " \xB7 deload" : "")', r'(Ar && !losPlanWeek(s) ? " \xB7 deload" : "")')
+# the built-in campaign deload doesn't apply while your own plan runs (plans have their own deload phases)
+rep('      Ar = Zt && Xt === Zt.deloadWeek,', '      Ar = Zt && Xt === Zt.deloadWeek && !losActivePlan(s),')
